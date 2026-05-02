@@ -8,6 +8,50 @@
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
+      <!-- Submitted Restocking Orders section — only shown when orders exist -->
+      <div v-if="restockingOrders.length > 0" class="card restocking-section">
+        <div class="card-header">
+          <h3 class="card-title">{{ t('restocking.submittedOrders') }} ({{ restockingOrders.length }})</h3>
+        </div>
+        <div class="table-container">
+          <table class="restocking-orders-table">
+            <thead>
+              <tr>
+                <th class="col-rst-number">{{ t('restocking.orderNumber') }}</th>
+                <th class="col-rst-items">{{ t('orders.table.items') }}</th>
+                <th class="col-rst-status">{{ t('restocking.status') }}</th>
+                <th class="col-rst-lead">{{ t('restocking.leadTime') }}</th>
+                <th class="col-rst-delivery">{{ t('restocking.expectedDelivery') }}</th>
+                <th class="col-rst-cost">{{ t('restocking.totalCost') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in restockingOrders" :key="order.id">
+                <td class="col-rst-number"><strong>{{ order.order_number }}</strong></td>
+                <td class="col-rst-items">
+                  <details class="items-details">
+                    <summary class="items-summary">
+                      {{ t('restocking.itemsCount', { count: order.items.length }) }}
+                    </summary>
+                    <div class="items-dropdown">
+                      <div v-for="(item, idx) in order.items" :key="idx" class="item-entry">
+                        <span class="item-name">{{ item.name }}</span>
+                        <span class="item-meta">Qty: {{ item.quantity }} @ {{ currencySymbol }}{{ item.unit_cost.toFixed(2) }}</span>
+                      </div>
+                    </div>
+                  </details>
+                </td>
+                <td class="col-rst-status">
+                  <span class="badge warning">{{ order.status }}</span>
+                </td>
+                <td class="col-rst-lead">{{ order.lead_time_days }} {{ t('restocking.days') }}</td>
+                <td class="col-rst-delivery">{{ formatDate(order.expected_delivery) }}</td>
+                <td class="col-rst-cost"><strong>{{ currencySymbol }}{{ order.total_cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
       <div class="stats-grid">
         <div class="stat-card success">
           <div class="stat-label">{{ t('status.delivered') }}</div>
@@ -95,6 +139,7 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+    const restockingOrders = ref([])
 
     // Use shared filters
     const {
@@ -104,6 +149,14 @@ export default {
       selectedStatus,
       getCurrentFilters
     } = useFilters()
+
+    const loadRestockingOrders = async () => {
+      try {
+        restockingOrders.value = await api.getRestockingOrders()
+      } catch (err) {
+        // non-critical — don't block the page if this fails
+      }
+    }
 
     const loadOrders = async () => {
       try {
@@ -153,7 +206,10 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    onMounted(() => {
+      loadOrders()
+      loadRestockingOrders()
+    })
 
     return {
       t,
@@ -165,7 +221,8 @@ export default {
       formatDate,
       currencySymbol,
       translateProductName,
-      translateCustomerName
+      translateCustomerName,
+      restockingOrders
     }
   }
 }
@@ -276,4 +333,20 @@ export default {
   font-size: 0.813rem;
   color: #64748b;
 }
+
+.restocking-section {
+  margin-bottom: 1.5rem;
+}
+
+.restocking-orders-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.col-rst-number { width: 110px; }
+.col-rst-items  { width: 160px; }
+.col-rst-status { width: 110px; }
+.col-rst-lead   { width: 100px; }
+.col-rst-delivery { width: 150px; }
+.col-rst-cost   { width: 130px; }
 </style>
